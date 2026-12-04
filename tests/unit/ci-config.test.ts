@@ -12,8 +12,8 @@ const workflows = readdirSync(workflowsDir).filter((f) => /\.ya?ml$/.test(f)).so
 const read = (name: string) => readFileSync(join(workflowsDir, name), 'utf8');
 
 describe('GitHub Actions workflows', () => {
-    it('has exactly one CI workflow and one release workflow', () => {
-        expect(workflows).toEqual(['ci.yml', 'release.yml']);
+    it('has expected CI, CodeQL, and release workflows', () => {
+        expect(workflows).toEqual(['ci.yml', 'codeql.yml', 'release.yml']);
     });
 
     it.each(workflows)('%s pins every action to a full commit SHA', (name) => {
