@@ -1,7 +1,21 @@
 <div align="center">
-  <img src="docs/banner.svg" alt="Antigravity Workflow Kit" width="100%" />
+  <img src="docs/assets/brand/banner.png" alt="Antigravity Workflow Kit" width="100%" />
 
-  <p><strong>Auto-accept, autonomous loops and safety rails for the Antigravity IDE.</strong></p>
+  
+
+<!-- vet-brand-kit:start -->
+<p align="center">
+  <img src="docs/assets/brand/logo.svg" alt="Antigravity Workflow Kit logo" width="60" height="60">
+</p>
+
+<p align="center">
+  <a href="https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit"><img src="docs/assets/brand/btn-openvsx.svg" alt="Open VSX Store"></a>
+  <a href="#quickstart"><img src="docs/assets/brand/btn-quickstart.svg" alt="Install"></a>
+  <a href="#security"><img src="docs/assets/brand/btn-safety.svg" alt="Safety Guards"></a>
+  <a href="SECURITY.md"><img src="docs/assets/brand/btn-security.svg" alt="Security"></a>
+</p>
+<!-- vet-brand-kit:end -->
+<p><strong>Auto-accept, autonomous loops and safety rails for the Antigravity IDE.</strong></p>
 
   [![License: MIT](https://img.shields.io/github/license/muhib-karim/antigravity-workflow-kit?style=flat-square&color=blue)](LICENSE)
   [![Top language](https://img.shields.io/github/languages/top/muhib-karim/antigravity-workflow-kit?style=flat-square)](https://github.com/muhib-karim/antigravity-workflow-kit)
@@ -12,6 +26,13 @@
 </div>
 
 ---
+
+
+<!-- vet-poster:start -->
+<p align="center">
+  <img src="docs/assets/brand/poster.png" alt="Antigravity Workflow Kit architecture overview" width="100%">
+</p>
+<!-- vet-poster:end -->
 
 ## What it is
 
