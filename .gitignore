@@ -7,3 +7,13 @@ dist/
 coverage/
 .nyc_output/
 *.tsbuildinfo
+
+# Rust native accelerator build artifacts (never commit compiled binaries)
+rust/*/target/
+*.node
+*.so
+*.dylib
+*.dll
+*.wasm
+pkg/
+pkg-*/

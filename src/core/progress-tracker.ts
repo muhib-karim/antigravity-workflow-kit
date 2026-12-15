@@ -9,6 +9,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import { createLogger } from '../utils/logger';
 import { SessionStats, INITIAL_SESSION_STATS } from '../utils/constants';
+import { fingerprintResponse } from '../utils/workflow-fast';
 
 const execAsync = promisify(exec);
 const log = createLogger('ProgressTracker');
@@ -133,21 +134,7 @@ export class ProgressTracker {
      * Returns '' for an empty response.
      */
     hashResponse(response: string): string {
-        const normalized = (response || '').toLowerCase().replace(/\s+/g, ' ').trim();
-        return normalized ? this.hashString(normalized) : '';
-    }
-
-    /**
-     * Simple hash for response comparison
-     */
-    private hashString(str: string): string {
-        let hash = 0;
-        for (let i = 0; i < str.length; i++) {
-            const char = str.charCodeAt(i);
-            hash = ((hash << 5) - hash) + char;
-            hash = hash & hash;
-        }
-        return hash.toString(16);
+        return fingerprintResponse(response || '').hash;
     }
 
     /**

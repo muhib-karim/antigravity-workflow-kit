@@ -229,7 +229,14 @@ export class AntigravityUsageProvider {
                 });
             });
 
+            let fellBack = false;
+            req.on('timeout', () => {
+                req.destroy(new Error('Request timeout'));
+            });
+
             req.on('error', () => {
+                if (fellBack) return;
+                fellBack = true;
                 // HTTP fallback
                 const httpReq = http.request({ ...options }, (res) => {
                     let data = '';
@@ -241,6 +248,9 @@ export class AntigravityUsageProvider {
                             reject(new Error('Invalid JSON'));
                         }
                     });
+                });
+                httpReq.on('timeout', () => {
+                    httpReq.destroy(new Error('Request timeout'));
                 });
                 httpReq.on('error', reject);
                 httpReq.write(body);

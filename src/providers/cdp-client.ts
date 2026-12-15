@@ -221,8 +221,8 @@ export class CDPClient {
         }
 
         try {
-            // Find chat input and set value
-            const escaped = prompt.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$/g, '\\$');
+            // Find chat input and set value (JSON.stringify safely escapes quotes, newlines, and U+2028/U+2029)
+            const serializedPrompt = JSON.stringify(prompt).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
 
             const result = await this.evaluate(`
         (function() {
@@ -231,7 +231,7 @@ export class CDPClient {
           if (!textarea) return { success: false, error: 'No textarea found' };
           
           // Set value
-          textarea.value = \`${escaped}\`;
+          textarea.value = ${serializedPrompt};
           textarea.dispatchEvent(new Event('input', { bubbles: true }));
           
           // Find and click send button

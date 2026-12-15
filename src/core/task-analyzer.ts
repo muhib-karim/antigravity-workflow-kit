@@ -4,30 +4,13 @@
  * @module core/task-analyzer
  */
 
-import { TaskType, TaskTypeValue, TASK_KEYWORDS } from '../utils/constants';
+import { TaskType, TaskTypeValue } from '../utils/constants';
 import { createLogger } from '../utils/logger';
+import { analyzeTaskScores } from '../utils/workflow-fast';
 
 const log = createLogger('TaskAnalyzer');
 
 const UNCHECKED_ITEM = /^\s*[-*+]\s*\[\s*\]\s*/;
-
-/**
- * Whole-word pattern for a keyword, tolerant of simple inflections (fix/fixes/fixed/fixing,
- * optimize/optimizing). Plain substring matching found "ui" in "build" and "fix" in "prefix".
- */
-const keywordPatterns = new Map<string, RegExp>();
-function keywordPattern(keyword: string): RegExp {
-    let pattern = keywordPatterns.get(keyword);
-    if (!pattern) {
-        const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const body = keyword.endsWith('e')
-            ? `${escaped.slice(0, -1)}(?:e|es|ed|ing)`
-            : `${escaped}(?:s|es|ed|ing)?`;
-        pattern = new RegExp(`\\b${body}\\b`);
-        keywordPatterns.set(keyword, pattern);
-    }
-    return pattern;
-}
 
 export class TaskAnalyzer {
     /**
@@ -39,10 +22,9 @@ export class TaskAnalyzer {
             return TaskType.GENERAL;
         }
 
-        const lowerDesc = taskDescription.toLowerCase();
-        const scores = this.calculateScores(lowerDesc);
+        const scores = analyzeTaskScores(taskDescription);
 
-        log.debug('Task analysis scores', scores);
+        log.debug('Task analysis scores', { ...scores });
 
         // Return type with highest score, defaulting to GENERAL
         const maxScore = Math.max(scores.reasoning, scores.frontend, scores.quick);
@@ -56,26 +38,6 @@ export class TaskAnalyzer {
         if (scores.quick === maxScore) return TaskType.QUICK;
 
         return TaskType.GENERAL;
-    }
-
-    /**
-     * Calculates keyword match scores for each task type
-     */
-    private calculateScores(text: string): Record<string, number> {
-        return {
-            reasoning: this.countMatches(text, TASK_KEYWORDS.reasoning),
-            frontend: this.countMatches(text, TASK_KEYWORDS.frontend),
-            quick: this.countMatches(text, TASK_KEYWORDS.quick),
-        };
-    }
-
-    /**
-     * Counts how many keywords from the list appear in the text as whole words
-     */
-    private countMatches(text: string, keywords: readonly string[]): number {
-        return keywords.reduce((count, keyword) => {
-            return count + (keywordPattern(keyword).test(text) ? 1 : 0);
-        }, 0);
     }
 
     /**

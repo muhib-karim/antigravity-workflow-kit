@@ -116,6 +116,19 @@
      * Built-in destructive patterns. They apply whatever the configured list contains.
      * Returns a short label for the rule that matched, or null.
      */
+    /** Linear-time `del`/`erase` with `/s`, `/f`, or `/q` check (avoids nested-quantifier regex backtracking). */
+    function isDestructiveDel(segment) {
+        var raw = segment.split(' ');
+        for (var i = 0; i < raw.length; i++) {
+            if (raw[i] === 'del' || raw[i] === 'erase') {
+                for (var j = i + 1; j < raw.length; j++) {
+                    if (raw[j] === '/s' || raw[j] === '/f' || raw[j] === '/q') return true;
+                }
+            }
+        }
+        return false;
+    }
+
     function matchBuiltin(command) {
         var parts = segments(command);
         for (var i = 0; i < parts.length; i++) {
@@ -124,7 +137,7 @@
             if (isDestructiveRm(toks)) return 'recursive rm of an absolute or home path';
             if (isDestructiveDd(toks)) return 'dd to a device';
             if (/(?:^|\s)format(?:\.com)?\s+[a-z]:/.test(segment)) return 'format of a drive';
-            if (/(?:^|\s)(?:del|erase)\s+(?:\S+\s+)*?\/[sfq](?:\s|$)/.test(segment)) return 'del with /s, /f or /q';
+            if (isDestructiveDel(segment)) return 'del with /s, /f or /q';
             if (/>\s*\/dev\/(?:sd[a-z]|hd[a-z]|vd[a-z]|nvme\d|mmcblk\d|disk\d)/.test(segment)) return 'redirect to a block device';
         }
         return null;

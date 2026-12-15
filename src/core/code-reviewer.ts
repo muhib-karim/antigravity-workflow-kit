@@ -6,7 +6,12 @@
 
 import * as vscode from 'vscode';
 import { createLogger } from '../utils/logger';
-import bannedCommands = require('../../main_scripts/banned-commands');
+import {
+    ALL_REVIEW_PATTERNS,
+    checkBannedCommandFast,
+    quickSecurityScanFast,
+    reviewCode,
+} from '../utils/workflow-fast';
 
 const log = createLogger('CodeReviewer');
 
@@ -28,215 +33,9 @@ export interface ReviewResult {
     reviewedAt: number;
 }
 
-// ============ Security Patterns ============
-const SECURITY_PATTERNS: Array<{
-    pattern: RegExp;
-    type: ReviewIssue['type'];
-    severity: ReviewIssue['severity'];
-    message: string;
-    rule: string;
-}> = [
-        // SQL Injection
-        {
-            pattern: /(['"`])\s*\+\s*\w+\s*\+\s*\1.*(?:SELECT|INSERT|UPDATE|DELETE|FROM|WHERE)/i,
-            type: 'security',
-            severity: 'critical',
-            message: 'Potential SQL injection vulnerability - use parameterized queries',
-            rule: 'sql-injection'
-        },
-        // Command Injection
-        {
-            pattern: /exec\s*\(\s*[`'"].*\$\{/,
-            type: 'security',
-            severity: 'critical',
-            message: 'Potential command injection - avoid string interpolation in shell commands',
-            rule: 'command-injection'
-        },
-        // Hardcoded Secrets
-        {
-            pattern: /(?:password|secret|api[_-]?key|token|auth)\s*[=:]\s*['"`][^'"` ]{8,}/i,
-            type: 'security',
-            severity: 'high',
-            message: 'Possible hardcoded secret detected - use environment variables',
-            rule: 'hardcoded-secret'
-        },
-        // Eval Usage
-        {
-            pattern: /\beval\s*\(/,
-            type: 'security',
-            severity: 'high',
-            message: 'Avoid using eval() - it can execute arbitrary code',
-            rule: 'no-eval'
-        },
-        // innerHTML XSS
-        {
-            pattern: /\.innerHTML\s*=(?!.*sanitize)/i,
-            type: 'security',
-            severity: 'high',
-            message: 'innerHTML assignment may lead to XSS - sanitize input or use textContent',
-            rule: 'xss-innerhtml'
-        },
-        // Insecure HTTP
-        {
-            pattern: /http:\/\/(?!localhost|127\.0\.0\.1)/,
-            type: 'security',
-            severity: 'medium',
-            message: 'Insecure HTTP URL detected - use HTTPS',
-            rule: 'insecure-http'
-        },
-        // Weak Crypto
-        {
-            pattern: /(?:md5|sha1)\s*\(/i,
-            type: 'security',
-            severity: 'medium',
-            message: 'Weak hash algorithm detected - use SHA-256 or better',
-            rule: 'weak-crypto'
-        }
-    ];
-
-// ============ Quality Patterns ============
-const QUALITY_PATTERNS: Array<{
-    pattern: RegExp;
-    type: ReviewIssue['type'];
-    severity: ReviewIssue['severity'];
-    message: string;
-    suggestion?: string;
-    rule: string;
-}> = [
-        // Console.log in production
-        {
-            pattern: /console\.(log|debug|info)\(/,
-            type: 'quality',
-            severity: 'low',
-            message: 'Console statement found - remove before production',
-            rule: 'no-console'
-        },
-        // TODO/FIXME comments
-        {
-            pattern: /\/\/\s*(TODO|FIXME|HACK|XXX):/i,
-            type: 'quality',
-            severity: 'info',
-            message: 'Unresolved TODO/FIXME comment',
-            rule: 'no-todo'
-        },
-        // Magic numbers
-        {
-            pattern: /(?<!\w)(?!0|1|2|-1)\d{2,}(?!\w)/,
-            type: 'quality',
-            severity: 'low',
-            message: 'Magic number detected - consider using a named constant',
-            rule: 'no-magic-numbers'
-        },
-        // Empty catch blocks
-        {
-            pattern: /catch\s*\([^)]*\)\s*\{\s*\}/,
-            type: 'quality',
-            severity: 'medium',
-            message: 'Empty catch block - errors should be handled or logged',
-            rule: 'no-empty-catch'
-        },
-        // Very long lines
-        {
-            pattern: /.{200,}/,
-            type: 'style',
-            severity: 'low',
-            message: 'Line exceeds 200 characters - consider breaking up',
-            rule: 'max-line-length'
-        },
-        // Nested callbacks (callback hell)
-        {
-            pattern: /\)\s*=>\s*\{[^}]*\)\s*=>\s*\{[^}]*\)\s*=>\s*\{/,
-            type: 'quality',
-            severity: 'medium',
-            message: 'Deeply nested callbacks - consider async/await or Promise chains',
-            rule: 'no-callback-hell'
-        },
-        // == instead of ===
-        {
-            pattern: /[^=!]==[^=]/,
-            type: 'quality',
-            severity: 'low',
-            message: 'Use strict equality (===) instead of loose equality (==)',
-            rule: 'eqeqeq'
-        }
-    ];
-
-// ============ Performance Patterns ============
-const PERFORMANCE_PATTERNS: Array<{
-    pattern: RegExp;
-    type: ReviewIssue['type'];
-    severity: ReviewIssue['severity'];
-    message: string;
-    rule: string;
-}> = [
-        // Sync file operations in async context
-        {
-            pattern: /(?:readFileSync|writeFileSync|existsSync|mkdirSync)\s*\(/,
-            type: 'performance',
-            severity: 'medium',
-            message: 'Synchronous file operation - consider using async version',
-            rule: 'no-sync-io'
-        },
-        // N+1 query pattern
-        {
-            pattern: /for\s*\([^)]+\)\s*\{[^}]*(?:SELECT|findOne|findById|query)/i,
-            type: 'performance',
-            severity: 'high',
-            message: 'Possible N+1 query pattern - batch database operations',
-            rule: 'n-plus-one'
-        },
-        // Inefficient regex
-        {
-            pattern: /new\s+RegExp\s*\([^)]+\)/,
-            type: 'performance',
-            severity: 'low',
-            message: 'Consider using regex literal instead of RegExp constructor if pattern is static',
-            rule: 'prefer-regex-literal'
-        }
-    ];
-
-// ============ Bug Patterns ============
-const BUG_PATTERNS: Array<{
-    pattern: RegExp;
-    type: ReviewIssue['type'];
-    severity: ReviewIssue['severity'];
-    message: string;
-    rule: string;
-}> = [
-        // Assignment in condition
-        {
-            pattern: /if\s*\([^=]*[^=!<>]=[^=][^)]*\)/,
-            type: 'bug',
-            severity: 'high',
-            message: 'Assignment in conditional - did you mean to use == or ===?',
-            rule: 'no-cond-assign'
-        },
-        // Unreachable code after return
-        {
-            pattern: /return\s+[^;]+;\s*\n\s*[a-zA-Z]/,
-            type: 'bug',
-            severity: 'medium',
-            message: 'Possible unreachable code after return statement',
-            rule: 'no-unreachable'
-        },
-        // Duplicate keys
-        {
-            pattern: /(['"`])(\w+)\1\s*:[^,}]+,\s*\1\2\1\s*:/,
-            type: 'bug',
-            severity: 'high',
-            message: 'Duplicate object key detected',
-            rule: 'no-dupe-keys'
-        }
-    ];
-
 // ============ Code Reviewer Class ============
 export class CodeReviewer {
-    private allPatterns = [
-        ...SECURITY_PATTERNS,
-        ...QUALITY_PATTERNS,
-        ...PERFORMANCE_PATTERNS,
-        ...BUG_PATTERNS
-    ];
+    private allPatterns = ALL_REVIEW_PATTERNS;
 
     private enabledRules: Set<string> = new Set();
     private disabledRules: Set<string> = new Set();
@@ -264,47 +63,17 @@ export class CodeReviewer {
 
     // ============ Main Review Function ============
     review(code: string, filename?: string): ReviewResult {
-        const issues: ReviewIssue[] = [];
-        const lines = code.split('\n');
+        const lineCount = code.split('\n').length;
+        log.debug(`Reviewing ${filename ?? 'code'}: ${lineCount} lines`);
 
-        log.debug(`Reviewing ${filename ?? 'code'}: ${lines.length} lines`);
-
-        // Check each pattern against each line
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i];
-
-            for (const pattern of this.allPatterns) {
-                if (this.disabledRules.has(pattern.rule)) continue;
-                if (!this.enabledRules.has(pattern.rule)) continue;
-
-                if (pattern.pattern.test(line)) {
-                    issues.push({
-                        type: pattern.type,
-                        severity: pattern.severity,
-                        line: i + 1,
-                        message: pattern.message,
-                        rule: pattern.rule
-                    });
-                }
+        const activeRules: string[] = [];
+        for (const p of this.allPatterns) {
+            if (!this.disabledRules.has(p.rule) && this.enabledRules.has(p.rule)) {
+                activeRules.push(p.rule);
             }
         }
 
-        // Also check full code for multi-line patterns
-        for (const pattern of this.allPatterns) {
-            if (this.disabledRules.has(pattern.rule)) continue;
-
-            // Skip if already found by line-by-line check
-            if (issues.some(i => i.rule === pattern.rule)) continue;
-
-            if (pattern.pattern.test(code)) {
-                issues.push({
-                    type: pattern.type,
-                    severity: pattern.severity,
-                    message: pattern.message,
-                    rule: pattern.rule
-                });
-            }
-        }
+        const issues: ReviewIssue[] = reviewCode(code, activeRules);
 
         // Calculate score
         const score = this.calculateScore(issues);
@@ -338,20 +107,7 @@ export class CodeReviewer {
 
     // ============ Quick Security Scan ============
     quickSecurityScan(code: string): { safe: boolean; criticalIssues: ReviewIssue[] } {
-        const issues: ReviewIssue[] = [];
-
-        for (const pattern of SECURITY_PATTERNS) {
-            if (pattern.pattern.test(code)) {
-                if (pattern.severity === 'critical' || pattern.severity === 'high') {
-                    issues.push({
-                        type: pattern.type,
-                        severity: pattern.severity,
-                        message: pattern.message,
-                        rule: pattern.rule
-                    });
-                }
-            }
-        }
+        const issues: ReviewIssue[] = quickSecurityScanFast(code);
 
         return {
             safe: issues.length === 0,
@@ -385,11 +141,9 @@ export class CodeReviewer {
         }
 
         const byType: Record<string, number> = {};
-        const bySeverity: Record<string, number> = {};
 
         for (const issue of issues) {
             byType[issue.type] = (byType[issue.type] || 0) + 1;
-            bySeverity[issue.severity] = (bySeverity[issue.severity] || 0) + 1;
         }
 
         const typeSummary = Object.entries(byType)
@@ -415,7 +169,7 @@ export class CodeReviewer {
         };
 
         for (const issue of issues) {
-            const line = (issue.line || 1) - 1;
+            const line = Math.max(0, (issue.line || 1) - 1);
             const range = new vscode.Range(line, 0, line, 1000);
 
             const diagnostic = new vscode.Diagnostic(
@@ -438,7 +192,7 @@ export class CodeReviewer {
      * the configured deny-list plus the built-in destructive patterns.
      */
     checkBannedCommands(command: string, bannedList: unknown): { blocked: boolean; reason?: string } {
-        const verdict = bannedCommands.check(command, bannedList);
+        const verdict = checkBannedCommandFast(command, bannedList);
         return verdict.blocked ? { blocked: true, reason: verdict.reason } : { blocked: false };
     }
 }

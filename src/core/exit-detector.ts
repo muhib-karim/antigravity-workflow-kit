@@ -6,11 +6,17 @@
 
 import { EXIT_PATTERNS } from '../utils/constants';
 import { createLogger } from '../utils/logger';
+import { fingerprintResponse } from '../utils/workflow-fast';
 
 const log = createLogger('ExitDetector');
 
 // Words that turn a completion phrase into a negation or a condition when they precede it in the same clause
 const NOT_A_COMPLETION = /\b(?:not|never|no longer|yet to|far from|once|when|whenever|until|unless|if|whether|before|ensure|verify|check)\b|n't\b/i;
+
+// Precompile global matchers once at module load instead of recompiling RegExp on every response
+const GLOBAL_EXIT_PATTERNS = EXIT_PATTERNS.map(
+    (pattern) => new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g')
+);
 
 export interface ExitCheck {
     shouldExit: boolean;
@@ -31,7 +37,7 @@ export class ExitDetector {
         }
 
         // Check for completion patterns
-        for (const pattern of EXIT_PATTERNS) {
+        for (const pattern of GLOBAL_EXIT_PATTERNS) {
             if (this.statesCompletion(response, pattern)) {
                 log.info('Exit pattern matched', { pattern: pattern.source });
                 return {
@@ -59,8 +65,8 @@ export class ExitDetector {
      * ("not all tasks are completed yet") or conditional ("once all tasks are completed, ...")
      * within its clause is not a statement of completion.
      */
-    private statesCompletion(response: string, pattern: RegExp): boolean {
-        const matcher = new RegExp(pattern.source, pattern.flags.includes('g') ? pattern.flags : pattern.flags + 'g');
+    private statesCompletion(response: string, matcher: RegExp): boolean {
+        matcher.lastIndex = 0;
         let match: RegExpExecArray | null;
         while ((match = matcher.exec(response)) !== null) {
             const before = response.slice(Math.max(0, match.index - 80), match.index);
@@ -133,12 +139,7 @@ export class ExitDetector {
      * opening excerpt made different answers with the same boilerplate first sentence look identical.
      */
     private fingerprint(response: string): string {
-        const normalized = response.toLowerCase().replace(/\s+/g, ' ').trim();
-        let hash = 0;
-        for (let i = 0; i < normalized.length; i++) {
-            hash = ((hash << 5) - hash + normalized.charCodeAt(i)) | 0;
-        }
-        return `${normalized.length}:${hash.toString(16)}`;
+        return fingerprintResponse(response).fingerprint;
     }
 }
 

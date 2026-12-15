@@ -8,8 +8,12 @@ import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
 import { createLogger } from '../utils/logger';
+import { writeAtomicFileSync } from '../utils/safe-io';
+import { scoreMemoryBatch } from '../utils/workflow-fast';
 
 const log = createLogger('MemoryManager');
+const MAX_SESSION_ENTRIES = 5000;
+const MAX_INDEX_TERMS = 20000;
 
 // ============ Types ============
 export interface MemoryEntry {
@@ -102,6 +106,9 @@ export class MemoryManager {
         };
 
         this.currentSession!.entries.push(fullEntry);
+        if (this.currentSession!.entries.length > MAX_SESSION_ENTRIES) {
+            this.currentSession!.entries.shift();
+        }
         this.indexEntry(fullEntry);
 
         // Auto-save periodically
@@ -157,39 +164,39 @@ export class MemoryManager {
 
     // ============ Search & Retrieval ============
     search(query: string, limit = 10): MemorySearchResult[] {
-        const results: MemorySearchResult[] = [];
-        const queryWords = this.tokenize(query.toLowerCase());
+        const candidates: Array<{ entry: MemoryEntry; sessionId: string }> = [];
 
-        // Search current session
         if (this.currentSession) {
             for (const entry of this.currentSession.entries) {
-                const relevance = this.calculateRelevance(entry, queryWords);
-                if (relevance > 0) {
-                    results.push({
-                        entry,
-                        relevance,
-                        sessionId: this.currentSession.sessionId
-                    });
-                }
+                candidates.push({ entry, sessionId: this.currentSession.sessionId });
             }
         }
 
-        // Search past sessions
         const pastSessions = this.loadRecentSessions(5);
         for (const session of pastSessions) {
             for (const entry of session.entries) {
-                const relevance = this.calculateRelevance(entry, queryWords);
-                if (relevance > 0) {
-                    results.push({
-                        entry,
-                        relevance,
-                        sessionId: session.sessionId
-                    });
-                }
+                candidates.push({ entry, sessionId: session.sessionId });
             }
         }
 
-        // Sort by relevance and return top results
+        if (candidates.length === 0) return [];
+
+        const contents = candidates.map(c => c.entry.content);
+        const tagsLists = candidates.map(c => c.entry.tags || []);
+        const baseScores = scoreMemoryBatch(query, contents, tagsLists);
+        const now = Date.now();
+        const results: MemorySearchResult[] = [];
+
+        for (let i = 0; i < candidates.length; i++) {
+            const { entry, sessionId } = candidates[i];
+            const ageHours = (now - entry.timestamp) / (1000 * 60 * 60);
+            const recencyBonus = Math.max(0, 1 - ageHours / 24);
+            const relevance = baseScores[i] + recencyBonus;
+            if (relevance > 0) {
+                results.push({ entry, relevance, sessionId });
+            }
+        }
+
         return results
             .sort((a, b) => b.relevance - a.relevance)
             .slice(0, limit);
@@ -260,7 +267,7 @@ export class MemoryManager {
         try {
             this.ensureStorageDir();
             const filePath = path.join(this.storagePath, `${session.sessionId}.json`);
-            fs.writeFileSync(filePath, JSON.stringify(session, null, 2));
+            writeAtomicFileSync(filePath, JSON.stringify(session, null, 2));
             this.saveIndex();
             log.debug(`Saved session: ${session.sessionId}`);
         } catch (error) {
@@ -309,7 +316,7 @@ export class MemoryManager {
             this.ensureStorageDir();
             const indexPath = path.join(this.storagePath, 'index.json');
             const data = Object.fromEntries(this.memoryIndex);
-            fs.writeFileSync(indexPath, JSON.stringify(data));
+            writeAtomicFileSync(indexPath, JSON.stringify(data));
         } catch (error) {
             log.warn('Failed to save memory index', { error: (error as Error).message });
         }
@@ -323,29 +330,19 @@ export class MemoryManager {
         for (const word of [...words, ...tags]) {
             if (word.length < 3) continue;
 
-            const existing = this.memoryIndex.get(word) || [];
+            let existing = this.memoryIndex.get(word);
+            if (!existing) {
+                if (this.memoryIndex.size >= MAX_INDEX_TERMS) {
+                    const oldest = this.memoryIndex.keys().next().value;
+                    if (oldest !== undefined) this.memoryIndex.delete(oldest);
+                }
+                existing = [];
+            }
             if (!existing.includes(entry.id)) {
                 existing.push(entry.id);
                 this.memoryIndex.set(word, existing);
             }
         }
-    }
-
-    private calculateRelevance(entry: MemoryEntry, queryWords: string[]): number {
-        const entryWords = new Set(this.tokenize(entry.content.toLowerCase()));
-        const entryTags = new Set(entry.tags?.map(t => t.toLowerCase()) || []);
-
-        let score = 0;
-        for (const word of queryWords) {
-            if (entryWords.has(word)) score += 1;
-            if (entryTags.has(word)) score += 2; // Tags are more valuable
-        }
-
-        // Recency bonus
-        const ageHours = (Date.now() - entry.timestamp) / (1000 * 60 * 60);
-        const recencyBonus = Math.max(0, 1 - ageHours / 24); // Decay over 24 hours
-
-        return score + recencyBonus;
     }
 
     // ============ Utilities ============

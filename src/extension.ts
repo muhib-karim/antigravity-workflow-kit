@@ -10,6 +10,7 @@ import { StatusBarManager } from './ui/status-bar';
 import { DashboardPanel } from './ui/dashboard';
 import { config } from './utils/config';
 import { createLogger } from './utils/logger';
+import { escapeHtml } from './utils/safe-io';
 import { CDP_PORT_MIN, CDP_PORT_MAX } from './utils/constants';
 import { cdpClient } from './providers/cdp-client';
 import { autonomousLoop } from './core/autonomous-loop';
@@ -336,11 +337,11 @@ async function runCodeReview(): Promise<void> {
 function generateReviewHtml(result: import('./core/code-reviewer').ReviewResult): string {
     const issueRows = result.issues.map(i => `
         <tr>
-            <td>${i.severity}</td>
-            <td>${i.type}</td>
-            <td>${i.line || '-'}</td>
-            <td>${i.message}</td>
-            <td><code>${i.rule}</code></td>
+            <td>${escapeHtml(i.severity)}</td>
+            <td>${escapeHtml(i.type)}</td>
+            <td>${escapeHtml(i.line ?? '-')}</td>
+            <td>${escapeHtml(i.message)}</td>
+            <td><code>${escapeHtml(i.rule)}</code></td>
         </tr>
     `).join('');
 
@@ -348,6 +349,8 @@ function generateReviewHtml(result: import('./core/code-reviewer').ReviewResult)
         <!DOCTYPE html>
         <html>
         <head>
+            <meta charset="UTF-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
             <style>
                 body { font-family: system-ui; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
                 h1 { color: ${result.passed ? '#4ade80' : '#f87171'}; }
@@ -401,9 +404,9 @@ async function showMemory(): Promise<void> {
 
     const memoryRows = recent.map(m => `
         <tr>
-            <td>${new Date(m.timestamp).toLocaleTimeString()}</td>
-            <td>${m.type}</td>
-            <td>${m.content.substring(0, 100)}...</td>
+            <td>${escapeHtml(new Date(m.timestamp).toLocaleTimeString())}</td>
+            <td>${escapeHtml(m.type)}</td>
+            <td>${escapeHtml(m.content.substring(0, 100))}...</td>
         </tr>
     `).join('');
 
@@ -411,6 +414,8 @@ async function showMemory(): Promise<void> {
         <!DOCTYPE html>
         <html>
         <head>
+            <meta charset="UTF-8">
+            <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline';">
             <style>
                 body { font-family: system-ui; padding: 20px; background: #1e1e1e; color: #d4d4d4; }
                 h1 { color: #7c3aed; }
@@ -500,7 +505,7 @@ async function toggleExtension(): Promise<void> {
         log.info('Workflow Kit: Turning ON');
         await config.set('autoAllEnabled', true);
         vscode.window.showInformationMessage('✅ Workflow Kit: ON');
-        ensureCDPOrPrompt(true).then(() => startPolling());
+        ensureCDPOrPrompt(true).then(() => startPolling()).catch(err => log.warn(`CDP start error: ${(err as Error).message}`));
     }
 
     updateStatusBar();
@@ -518,7 +523,7 @@ async function toggleAutoAll(): Promise<void> {
         // Enabling - same as old extension
         log.info('Workflow Kit Auto-All: Enabled');
         vscode.window.showInformationMessage('✅ Workflow Kit Auto-All: ON');
-        ensureCDPOrPrompt(true).then(() => startPolling());
+        ensureCDPOrPrompt(true).then(() => startPolling()).catch(err => log.warn(`CDP start error: ${(err as Error).message}`));
     } else {
         // Disabling
         log.info('Workflow Kit Auto-All: Disabled');
@@ -562,7 +567,7 @@ async function toggleAutopilotMode(): Promise<void> {
         if (!config.get('autoAllEnabled')) {
             log.info('Auto-enabling Auto-All as prerequisite');
             await config.set('autoAllEnabled', true);
-            ensureCDPOrPrompt(true).then(() => startPolling());
+            ensureCDPOrPrompt(true).then(() => startPolling()).catch(err => log.warn(`CDP start error: ${(err as Error).message}`));
         }
 
         startWorkflowKitAutonomous();
@@ -645,7 +650,7 @@ async function handleFeatureToggle(feature: string, enabled: boolean): Promise<v
             if (enabled && !config.get('autoAllEnabled')) {
                 log.info('Auto-enabling Auto-All for Smart Model Switching');
                 await config.set('autoAllEnabled', true);
-                ensureCDPOrPrompt(true).then(() => startPolling());
+                ensureCDPOrPrompt(true).then(() => startPolling()).catch(err => log.warn(`CDP start error: ${(err as Error).message}`));
             }
             break;
         case 'autoGitCommit':
@@ -693,6 +698,7 @@ function updateStatusBar(): void {
 export async function deactivate(): Promise<void> {
     autonomousLoop.stop('Extension deactivated');
     cdpClient.disconnect();
+    DashboardPanel.current?.dispose();
     reviewDiagnostics?.dispose();
     reviewDiagnostics = undefined;
     statusBar?.dispose();

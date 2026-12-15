@@ -7,10 +7,13 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs';
 import * as path from 'path';
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import { createLogger } from '../utils/logger';
+import { writeAtomicFileSync } from '../utils/safe-io';
 
 const log = createLogger('ProjectManager');
+const HTTP_TIMEOUT_MS = 15000;
+const GIT_TIMEOUT_MS = 15000;
 
 // ============ Types ============
 export interface ProjectTask {
@@ -163,7 +166,7 @@ export class ProjectManager {
             }
         }
 
-        fs.writeFileSync(this.fixPlanPath, lines.join('\n'));
+        writeAtomicFileSync(this.fixPlanPath, lines.join('\n'));
         log.info('Updated @fix_plan.md');
     }
 
@@ -178,12 +181,13 @@ export class ProjectManager {
 
         try {
             const response = await fetch(
-                `https://api.github.com/repos/${owner}/${repo}/issues?state=open`,
+                `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/issues?state=open`,
                 {
                     headers: {
                         'Authorization': `Bearer ${token}`,
                         'Accept': 'application/vnd.github.v3+json'
-                    }
+                    },
+                    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS)
                 }
             );
 
@@ -242,7 +246,8 @@ export class ProjectManager {
                         title: task.title,
                         body: task.description || '',
                         labels: task.labels || []
-                    })
+                    }),
+                    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS)
                 }
             );
 
@@ -279,7 +284,8 @@ export class ProjectManager {
                         body: pr.body,
                         head: pr.branch,
                         base: pr.baseBranch
-                    })
+                    }),
+                    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS)
                 }
             );
 
@@ -314,7 +320,8 @@ export class ProjectManager {
                     headers: {
                         'Authorization': `Basic ${auth}`,
                         'Accept': 'application/json'
-                    }
+                    },
+                    signal: AbortSignal.timeout(HTTP_TIMEOUT_MS)
                 }
             );
 
@@ -384,7 +391,7 @@ export class ProjectManager {
     // ============ Git Operations ============
     async getCurrentBranch(): Promise<string> {
         return new Promise((resolve) => {
-            exec('git branch --show-current', { cwd: this.workspaceRoot ?? undefined }, (error: Error | null, stdout: string) => {
+            execFile('git', ['branch', '--show-current'], { cwd: this.workspaceRoot ?? undefined, timeout: GIT_TIMEOUT_MS }, (error: Error | null, stdout: string) => {
                 resolve(error ? 'main' : stdout.trim());
             });
         });
@@ -394,7 +401,7 @@ export class ProjectManager {
         const branchName = this.generateBranchName(task);
 
         return new Promise((resolve, reject) => {
-            exec(`git checkout -b ${branchName}`, { cwd: this.workspaceRoot ?? undefined }, (error: Error | null) => {
+            execFile('git', ['checkout', '-b', branchName], { cwd: this.workspaceRoot ?? undefined, timeout: GIT_TIMEOUT_MS }, (error: Error | null) => {
                 if (error) {
                     reject(error);
                 } else {
@@ -406,15 +413,22 @@ export class ProjectManager {
     }
 
     async commitProgress(message: string): Promise<void> {
-        return new Promise((resolve) => {
-            exec(`git add -A && git commit -m "${message}"`, { cwd: this.workspaceRoot ?? undefined }, (error: Error | null) => {
-                if (error) {
-                    log.warn('Commit failed (may have no changes)');
+        const opts = { cwd: this.workspaceRoot ?? undefined, timeout: GIT_TIMEOUT_MS };
+        await new Promise<void>((resolve) => {
+            execFile('git', ['add', '-A'], opts, (addError: Error | null) => {
+                if (addError) {
+                    log.warn('Git add failed');
                     resolve();
-                } else {
-                    log.info(`Committed: ${message}`);
-                    resolve();
+                    return;
                 }
+                execFile('git', ['commit', '-m', message], opts, (commitError: Error | null) => {
+                    if (commitError) {
+                        log.warn('Commit failed (may have no changes)');
+                    } else {
+                        log.info(`Committed: ${message}`);
+                    }
+                    resolve();
+                });
             });
         });
     }
@@ -446,10 +460,13 @@ export class ProjectManager {
     }
 
     private generateBranchName(task: ProjectTask): string {
-        const prefix = task.key ? task.key.toLowerCase() : 'task';
+        const prefix = (task.key ? task.key.toLowerCase() : 'task')
+            .replace(/[^a-z0-9._-]+/g, '-')
+            .replace(/^-+|-+$/g, '') || 'task';
         const slug = task.title.toLowerCase()
             .replace(/[^a-z0-9]+/g, '-')
-            .substring(0, 40);
+            .replace(/^-+|-+$/g, '')
+            .substring(0, 40) || 'item';
         return `${prefix}/${slug}`;
     }
 
@@ -464,7 +481,7 @@ export class ProjectManager {
             }
 
             const configPath = path.join(configDir, 'project-manager.json');
-            fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+            writeAtomicFileSync(configPath, JSON.stringify(config, null, 2), 0o600);
             log.info('Saved project manager configuration');
         }
     }

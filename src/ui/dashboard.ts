@@ -48,6 +48,8 @@ export class DashboardPanel {
     private panel: vscode.WebviewPanel;
     private state: DashboardState;
     private refreshTimer: NodeJS.Timeout | null = null;
+    private disposables: Array<{ dispose?: () => void } | undefined> = [];
+    private disposed = false;
 
     private constructor(
         panel: vscode.WebviewPanel,
@@ -57,8 +59,10 @@ export class DashboardPanel {
         this.panel = panel;
         this.state = this.getInitialState();
 
-        this.panel.webview.onDidReceiveMessage(this.handleMessage.bind(this));
-        this.panel.onDidDispose(() => this.dispose());
+        this.disposables.push(
+            this.panel.webview.onDidReceiveMessage(this.handleMessage.bind(this)) as { dispose?: () => void } | undefined,
+            this.panel.onDidDispose(() => this.dispose()) as { dispose?: () => void } | undefined
+        );
 
         // Start refresh timer
         this.startAutoRefresh();
@@ -119,6 +123,7 @@ export class DashboardPanel {
     private async fetchUsage(): Promise<void> {
         try {
             const usage = await usageProvider.fetch();
+            if (this.disposed) return;
             this.state.usage = usage;
             this.update();
         } catch (e) {
@@ -154,6 +159,7 @@ export class DashboardPanel {
     }
 
     private update(): void {
+        if (this.disposed) return;
         this.syncTogglesFromConfig();
         this.panel.webview.html = this.generateHtml();
     }
@@ -421,9 +427,20 @@ export class DashboardPanel {
     }
 
     dispose(): void {
+        if (this.disposed) return;
+        this.disposed = true;
         if (this.refreshTimer) {
             clearInterval(this.refreshTimer);
+            this.refreshTimer = null;
         }
+        for (const d of this.disposables) {
+            try {
+                d?.dispose?.();
+            } catch {
+                // ignore disposal failure
+            }
+        }
+        this.disposables = [];
         DashboardPanel.instance = undefined;
         log.info('Dashboard closed');
     }

@@ -19,6 +19,7 @@ class CDPHandler {
         this.generation = 0;
         this.isPro = false;
         this.logFilePath = null;
+        this._composedScriptCache = null;
     }
 
     setLogFile(filePath) {
@@ -216,10 +217,12 @@ class CDPHandler {
     }
 
     getComposedScript() {
+        if (this._composedScriptCache !== null) return this._composedScriptCache;
         // The deny-list matcher has to be defined before the auto-accept script starts clicking.
         const matcher = fs.readFileSync(path.join(__dirname, 'banned-commands.js'), 'utf8');
         const script = fs.readFileSync(path.join(__dirname, 'full_cdp_script.js'), 'utf8');
-        return `${matcher}\n${script}`;
+        this._composedScriptCache = `${matcher}\n${script}`;
+        return this._composedScriptCache;
     }
 
     sendCommand(pageId, method, params = {}) {
@@ -365,6 +368,11 @@ class CDPHandler {
 
     getConnectionCount() { return this.connections.size; }
     disconnectAll() {
+        for (const [id, pending] of this.pendingMessages) {
+            clearTimeout(pending.timer);
+            this.pendingMessages.delete(id);
+            try { pending.reject(new Error('disconnected')); } catch (e) { }
+        }
         for (const [, conn] of this.connections) try { conn.ws.close(); } catch (e) { }
         this.connections.clear();
     }

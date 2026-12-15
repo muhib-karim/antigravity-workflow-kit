@@ -253,7 +253,9 @@
         "test:watch": "vitest",
         "test:coverage": "vitest run --coverage",
         "vscode:prepublish": "npm run compile",
-        "package": "npx @vscode/vsce package --allow-missing-repository --readme-path docs/MARKETPLACE.md"
+        "package": "npx @vscode/vsce package --allow-missing-repository --readme-path docs/MARKETPLACE.md",
+        "build:rust": "cargo build --release --manifest-path rust/workflow-kit-fast/Cargo.toml && node -e \"const fs=require('fs'),p=process.platform,e=p==='darwin'?'dylib':p==='win32'?'dll':'so',pre=p==='win32'?'':'lib';fs.copyFileSync('rust/workflow-kit-fast/target/release/'+pre+'workflow_kit_fast.'+e,'rust/workflow-kit-fast/workflow_kit_fast.node')\"",
+        "bench": "node benchmarks/bench_rust_accel.mjs"
     },
     "dependencies": {
         "ws": "^8.23.1"

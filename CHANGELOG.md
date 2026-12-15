@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Optional Rust N-API v3 Accelerator (`rust/workflow-kit-fast`)**: fat-LTO native crate accelerating linear-time 20-rule `CodeReviewer` scanning (**6.92x**), banned-command checking (**2.66x**), whole-word/inflection task classification (**4.52x**), streaming response fingerprinting (**2.15x**), and batch memory search scoring (**2.19x**). Bridged via `src/utils/workflow-fast.ts` with 100%-parity pure-TS fallback (`WORKFLOW_KIT_FORCE_JS=1`), dual-mode unit tests (`tests/unit/workflow-fast.test.ts`), and reproducible benchmark (`benchmarks/bench_rust_accel.mjs`, `npm run build:rust`, `npm run bench`).
+
+### Security & Hardening
+- **Webview XSS & CSP**: HTML-escaped all dynamic values in the Code Review and Session Memory webviews (`src/utils/safe-io.ts`) and added strict `Content-Security-Policy` headers.
+- **Git command injection**: replaced shell-interpolated `exec(...)` calls in `src/providers/project-manager.ts` (`createBranchFromTask`, `commitProgress`, `getCurrentBranch`) with argument-array `execFile('git', ...)` calls, sanitized branch prefixes, and enforced command timeouts.
+- **ReDoS & hot-path fixes**: replaced the nested-quantifier `del`/`erase` regex in `main_scripts/banned-commands.js` with a linear token scan, fixed `CodeReviewer` multi-line enabled-rule filtering and O(1) `Set` lookup, precompiled `ExitDetector` global regexes once at module load, cached `CDPHandler.getComposedScript()`, and serialized `CDPClient.injectPrompt()` payloads with `JSON.stringify`.
+- **HTTP timeouts, atomic persistence & clean disposal**: added `AbortSignal.timeout(15000)` to GitHub/Jira fetches, added explicit `'timeout'` socket teardown on `AntigravityUsageProvider` HTTPS/HTTP requests, switched `@fix_plan.md`, `project-manager.json` (`0600`), and session memory writes to atomic temp-file + rename (`writeAtomicFileSync`), bounded in-memory session entries/index terms, guarded async CDP startup chains with `.catch()`, disposed `DashboardPanel` listeners/timers on close & `deactivate()`, and rejected pending CDP commands on `disconnectAll()`.
+
 ### Fixed
 - **Packaging:** the VSIX now includes the `ws` module that `main_scripts/cdp-handler.js` requires. Without it the handler failed to load (`Cannot find module 'ws'`) and Auto-All silently did nothing; the published 3.0.2 package has the same contents. `.vscodeignore` is now an allow-list, so coverage reports, source maps and local tool settings are no longer packaged.
 - **Deny-list:** the injected auto-accept script and `CodeReviewer.checkBannedCommands` now share one matcher (`main_scripts/banned-commands.js`). Entries match regardless of case, whitespace and quoting, so `rm  -rf /`, `rm -rf "/"` and similar no longer slip past `rm -rf /`. The built-in destructive patterns the README described (recursive `rm` of `/`, `~` or `$HOME` in any flag spelling or order, `dd of=/dev/…`, `format X:`, `del /s /f /q`, redirects to a block device) are now applied on the live auto-accept path; before, they existed only in a function nothing called.
