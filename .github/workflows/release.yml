@@ -1,11 +1,13 @@
 name: Release
 
-# Runs only when a version tag is pushed. It applies the same gates as CI, then creates the GitHub
-# Release and publishes the packaged VSIX. Publishing steps are skipped when their token is not set.
+# Runs when a version tag (vX.Y.Z) is pushed or via manual dispatch. It applies the same gates
+# as CI, creates the GitHub Release with .vsix + SHA256SUMS.txt, and publishes the packaged VSIX
+# when secrets.OVSX_PAT (or OPENVSX_TOKEN) / VSCE_PAT are set.
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,7 +24,7 @@ jobs:
     permissions:
       contents: write # create the GitHub Release
     env:
-      HAS_OPENVSX_TOKEN: ${{ secrets.OPENVSX_TOKEN != '' }}
+      HAS_OVSX_PAT: ${{ secrets.OVSX_PAT != '' || secrets.OPENVSX_TOKEN != '' }}
       HAS_VSCE_PAT: ${{ secrets.VSCE_PAT != '' }}
 
     steps:
@@ -32,7 +34,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22.x
           cache: npm
@@ -41,11 +43,16 @@ jobs:
         run: npm ci
 
       - name: Tag must match the version in package.json
+        id: meta
         run: |
-          version="v$(node -p "require('./package.json').version")"
-          if [ "$version" != "$GITHUB_REF_NAME" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
-            exit 1
+          pkg_version="$(node -p "require('./package.json').version")"
+          echo "VERSION=$pkg_version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            version="v$pkg_version"
+            if [ "$version" != "$GITHUB_REF_NAME" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"
+              exit 1
+            fi
           fi
 
       - name: Lint
@@ -60,17 +67,22 @@ jobs:
       - name: Package extension
         run: npm run package
 
-      - name: Smoke-test the packaged VSIX
+      - name: Smoke-test the packaged VSIX and compute SHA256
         run: |
           mkdir -p "$RUNNER_TEMP/vsix"
           unzip -q ./*.vsix -d "$RUNNER_TEMP/vsix"
           node -e "const { CDPHandler } = require(process.argv[1]); new CDPHandler(); console.log('VSIX loads its CDP handler')" \
             "$RUNNER_TEMP/vsix/extension/main_scripts/cdp-handler.js"
+          sha256sum ./*.vsix > SHA256SUMS.txt
+          cat SHA256SUMS.txt
 
       - name: Create GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
-          files: '*.vsix'
+          files: |
+            *.vsix
+            SHA256SUMS.txt
           fail_on_unmatched_files: true
           draft: false
           prerelease: false
@@ -79,23 +91,41 @@ jobs:
             ## Antigravity Workflow Kit ${{ github.ref_name }}
 
             ### Installation
-            1. Download the `.vsix` file below
+            1. Download the `.vsix` file below (and verify against `SHA256SUMS.txt`)
             2. In Antigravity: `Cmd/Ctrl+Shift+P` → "Extensions: Install from VSIX..."
             3. Select the downloaded file
+
+            Published on Open VSX as [`ai-dev-2024.antigravity-workflow-kit`](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit).
 
             ---
 
             ☕ **Support development**: [buymeacoffee.com/muhib.karim](https://buymeacoffee.com/muhib.karim)
 
+      - name: Check whether version is already on Open VSX
+        id: ovsx_check
+        env:
+          EXT_VERSION: ${{ steps.meta.outputs.VERSION }}
+        run: |
+          if curl -sf "https://open-vsx.org/api/ai-dev-2024/antigravity-workflow-kit/$EXT_VERSION" > /dev/null; then
+            echo "Version $EXT_VERSION is already published on Open VSX; skipping upload"
+            echo "PUBLISHED=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "PUBLISHED=false" >> "$GITHUB_OUTPUT"
+          fi
+
       # Tokens are passed through the environment variables the tools read, never on the command line.
       - name: Publish to Open VSX
-        if: env.HAS_OPENVSX_TOKEN == 'true'
+        if: steps.ovsx_check.outputs.PUBLISHED != 'true' && env.HAS_OVSX_PAT == 'true'
         env:
-          OVSX_PAT: ${{ secrets.OPENVSX_TOKEN }}
+          OVSX_PAT: ${{ secrets.OVSX_PAT || secrets.OPENVSX_TOKEN }}
         run: npx --yes ovsx@1.4.0 publish ./*.vsix
 
+      - name: Note skipped Open VSX upload
+        if: steps.ovsx_check.outputs.PUBLISHED != 'true' && env.HAS_OVSX_PAT != 'true'
+        run: echo "::notice::OVSX_PAT is not configured; packaged VSIX was not published to Open VSX"
+
       - name: Publish to VS Marketplace
-        if: env.HAS_VSCE_PAT == 'true'
+        if: github.event_name == 'push' && env.HAS_VSCE_PAT == 'true'
         env:
           VSCE_PAT: ${{ secrets.VSCE_PAT }}
         run: npx @vscode/vsce publish --packagePath ./*.vsix

@@ -4,7 +4,7 @@
  */
 
 import * as vscode from 'vscode';
-import { DASHBOARD_CSS, KOFI_LINK, ICONS } from './styles';
+import { DASHBOARD_CSS, SPONSOR_LINK, ICONS } from './styles';
 import { config } from '../utils/config';
 import { usageProvider } from '../providers/antigravity-usage';
 import { createLogger } from '../utils/logger';
@@ -153,7 +153,7 @@ export class DashboardPanel {
                 this.fetchUsage();
                 break;
             case 'openKofi':
-                vscode.env.openExternal(vscode.Uri.parse(KOFI_LINK));
+                vscode.env.openExternal(vscode.Uri.parse(SPONSOR_LINK));
                 break;
         }
     }
@@ -302,7 +302,7 @@ export class DashboardPanel {
         <div class="footer">
             <a href="#" class="sponsor-link" onclick="vscode.postMessage({command:'openKofi'})">
                 ${ICONS.heart}
-                Support on Ko-fi
+                Buy Me a Coffee
             </a>
             <button class="btn btn-secondary" onclick="vscode.postMessage({command:'refresh'})">${ICONS.refresh} Refresh</button>
             <button class="btn" onclick="saveSettings()">${ICONS.save} Save</button>

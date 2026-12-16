@@ -7,10 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [Unreleased]
+## [3.0.3] - 2026-12-16
 
 ### Added
 - **Optional Rust N-API v3 Accelerator (`rust/workflow-kit-fast`)**: fat-LTO native crate accelerating linear-time 20-rule `CodeReviewer` scanning (**6.92x**), banned-command checking (**2.66x**), whole-word/inflection task classification (**4.52x**), streaming response fingerprinting (**2.15x**), and batch memory search scoring (**2.19x**). Bridged via `src/utils/workflow-fast.ts` with 100%-parity pure-TS fallback (`WORKFLOW_KIT_FORCE_JS=1`), dual-mode unit tests (`tests/unit/workflow-fast.test.ts`), and reproducible benchmark (`benchmarks/bench_rust_accel.mjs`, `npm run build:rust`, `npm run bench`).
+- **Release & Open VSX Hardening**: updated `.github/workflows/release.yml` to attach `SHA256SUMS.txt` alongside `.vsix`, check Open VSX before publishing, and support `secrets.OVSX_PAT` (with `OPENVSX_TOKEN` fallback); updated `README.md` with live `for-the-badge` Open VSX version & download badges and replaced the legacy Ko-fi sponsor link in `src/ui/styles.ts` and `src/ui/dashboard.ts` with Buy Me a Coffee (`https://buymeacoffee.com/muhib.karim`).
 
 ### Security & Hardening
 - **Webview XSS & CSP**: HTML-escaped all dynamic values in the Code Review and Session Memory webviews (`src/utils/safe-io.ts`) and added strict `Content-Security-Policy` headers.
