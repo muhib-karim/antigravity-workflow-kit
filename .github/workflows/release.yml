@@ -85,7 +85,7 @@ jobs:
 
             ---
 
-            ☕ **Support development**: [ko-fi.com/ai_dev_2024](https://ko-fi.com/ai_dev_2024)
+            ☕ **Support development**: [buymeacoffee.com/muhib.karim](https://buymeacoffee.com/muhib.karim)
 
       # Tokens are passed through the environment variables the tools read, never on the command line.
       - name: Publish to Open VSX
