@@ -258,7 +258,7 @@
         "bench": "node benchmarks/bench_rust_accel.mjs"
     },
     "dependencies": {
-        "ws": "^8.23.1"
+        "ws": "^8.23.2"
     },
     "devDependencies": {
         "@eslint/js": "^10.0.1",
