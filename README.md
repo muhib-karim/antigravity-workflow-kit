@@ -17,16 +17,16 @@
 <!-- vet-brand-kit:end -->
 <p><strong>Auto-accept, autonomous loops and safety rails for the Antigravity IDE.</strong></p>
 
-  [![License: MIT](https://img.shields.io/github/license/muhib-karim/antigravity-workflow-kit?style=flat-square&color=blue)](LICENSE)
-  [![Top language](https://img.shields.io/github/languages/top/muhib-karim/antigravity-workflow-kit?style=flat-square)](https://github.com/muhib-karim/antigravity-workflow-kit)
+  [![License: MIT](docs/badge-license.svg)](LICENSE)
+  [![Top language](docs/badge-language.svg)](https://github.com/muhib-karim/antigravity-workflow-kit)
   [![CI](https://github.com/muhib-karim/antigravity-workflow-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/actions/workflows/ci.yml)
-  [![Open VSX](https://img.shields.io/open-vsx/v/ai-dev-2024/antigravity-workflow-kit?style=for-the-badge&color=22C55E&label=Open%20VSX)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
-  [![Open VSX Downloads](https://img.shields.io/open-vsx/dt/ai-dev-2024/antigravity-workflow-kit?style=for-the-badge&color=38BDF8&label=Open%20VSX%20Downloads)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
-  [![Total Downloads](https://img.shields.io/github/downloads/muhib-karim/antigravity-workflow-kit/total?style=for-the-badge&color=22C55E&label=Total%20Downloads)](https://github.com/muhib-karim/antigravity-workflow-kit/releases)
-  [![Latest Release](https://img.shields.io/github/v/release/muhib-karim/antigravity-workflow-kit?style=for-the-badge&color=F6B13E&label=Release)](https://github.com/muhib-karim/antigravity-workflow-kit/releases/latest)
-  [![GitHub Stars](https://img.shields.io/github/stars/muhib-karim/antigravity-workflow-kit?style=for-the-badge&color=FBBF24&label=Stars)](https://github.com/muhib-karim/antigravity-workflow-kit/stargazers)
-  [![GitHub Forks](https://img.shields.io/github/forks/muhib-karim/antigravity-workflow-kit?style=for-the-badge&color=38BDF8&label=Forks)](https://github.com/muhib-karim/antigravity-workflow-kit/network/members)
-  [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=071222&labelColor=0B192E)](https://buymeacoffee.com/muhib.karim)
+  [![Open VSX](docs/badge-open-vsx.svg)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
+  [![Open VSX Downloads](docs/badge-open-vsx-downloads.svg)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
+  [![Total Downloads](docs/badge-total-downloads.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/releases)
+  [![Latest Release](docs/badge-release.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/releases/latest)
+  [![GitHub Stars](docs/badge-stars.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/stargazers)
+  [![GitHub Forks](docs/badge-forks.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/network/members)
+  [![Buy Me a Coffee](docs/badge-buy-me-a-coffee.svg)](https://buymeacoffee.com/muhib.karim)
 
   [Quickstart](#quickstart) • [Features](#features) • [Safety model](#safety-model) • [Usage](#usage) • [Architecture](#architecture) • [Development](#development) • [Limitations](#limitations)
 </div>
