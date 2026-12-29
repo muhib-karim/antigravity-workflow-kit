@@ -23,8 +23,10 @@ def api(url, token):
 
 def compact(n):
     n = int(n)
-    if n >= 1_000_000: return f"{n/1_000_000:.1f}M"
-    if n >= 10_000: return f"{n/1_000:.1f}k"
+    if n >= 1_000_000:
+        return f"{n/1_000_000:.1f}M"
+    if n >= 10_000:
+        return f"{n/1_000:.1f}k"
     return f"{n:,}"
 
 def esc(t):
@@ -32,11 +34,15 @@ def esc(t):
 
 def render(label, value, color, label_color="#0B192E", big=False):
     if big:
-        lw = int(len(label)*7.6)+24; vw = int(len(value)*7.6)+24
-        h, fs, ls = 28, 10.5, 0.6; tl, tv = esc(label.upper()), esc(value.upper())
+        lw = int(len(label)*7.6)+24
+        vw = int(len(value)*7.6)+24
+        h, fs, ls = 28, 10.5, 0.6
+        tl, tv = esc(label.upper()), esc(value.upper())
     else:
-        lw = int(len(label)*CHAR_W)+12; vw = int(len(value)*CHAR_W)+12
-        h, fs, ls = 20, 11, 0; tl, tv = esc(label), esc(value)
+        lw = int(len(label)*CHAR_W)+12
+        vw = int(len(value)*CHAR_W)+12
+        h, fs, ls = 20, 11, 0
+        tl, tv = esc(label), esc(value)
     total = lw + vw
     return "\n".join([
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{total}" height="{h}" viewBox="0 0 {total} {h}" role="img" aria-label="{esc(label)}: {esc(value)}">',

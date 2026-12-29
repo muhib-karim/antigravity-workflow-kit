@@ -13,7 +13,7 @@ const read = (name: string) => readFileSync(join(workflowsDir, name), 'utf8');
 
 describe('GitHub Actions workflows', () => {
     it('has expected CI, CodeQL, and release workflows', () => {
-        expect(workflows).toEqual(['ci.yml', 'codeql.yml', 'release.yml']);
+        expect(workflows).toEqual(['badges.yml', 'ci.yml', 'codeql.yml', 'release.yml']);
     });
 
     it.each(workflows)('%s pins every action to a full commit SHA', (name) => {
