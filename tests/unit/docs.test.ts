@@ -32,7 +32,7 @@ describe('README', () => {
 
     it('points its badges and links at the repository and keeps the Open VSX link', () => {
         expect(readme).toContain('https://github.com/muhib-karim/antigravity-workflow-kit/actions/workflows/ci.yml/badge.svg');
-        expect(readme).toContain('img.shields.io/github/license/muhib-karim/antigravity-workflow-kit');
+        expect(readme).toContain('docs/badge-license.svg');
         expect(readme).toContain('https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit');
         expect(pkg.repository.url).toBe('https://github.com/muhib-karim/antigravity-workflow-kit');
     });
