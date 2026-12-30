@@ -22,7 +22,7 @@
   [![CI](https://github.com/muhib-karim/antigravity-workflow-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/actions/workflows/ci.yml)
   [![Open VSX](docs/badge-open-vsx.svg)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
   [![Open VSX Downloads](docs/badge-open-vsx-downloads.svg)](https://open-vsx.org/extension/ai-dev-2024/antigravity-workflow-kit)
-  [![Total Downloads](docs/badge-total-downloads.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/releases)
+  [![Total Downloads](https://badge-service.ai-dev-2024.workers.dev/muhib-karim/antigravity-workflow-kit.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/releases)
   [![Latest Release](docs/badge-release.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/releases/latest)
   [![GitHub Stars](docs/badge-stars.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/stargazers)
   [![GitHub Forks](docs/badge-forks.svg)](https://github.com/muhib-karim/antigravity-workflow-kit/network/members)
